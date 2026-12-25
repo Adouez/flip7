@@ -21,8 +21,22 @@ const CAPACITOR = `
     },
   };`;
 
-test("application native : stockage, bouton retour, barres système", { timeout: 60000 }, async (t) => {
+// Android récent : l'application s'étend sous la barre d'état.
+const UNDER_BARS = `
+  addEventListener('DOMContentLoaded', () => document.documentElement.style.setProperty('--inset-top', '48px'));`;
+
+test("application native, sous une WebView ancienne : heure toujours foncée", { timeout: 60000 }, async (t) => {
   const page = await openApp(t, { beforeLoad: CAPACITOR });
+  await page.addPlayer("Léa");
+  await page.addPlayer("Zoé");
+  await page.primary();
+  await page.primary();
+  assert.equal(await page.evaluate("appels.at(-1)"), "barres LIGHT");
+  assert.equal(await page.evaluate("appels.includes('barres DARK')"), false);
+});
+
+test("application native : stockage, bouton retour, barres système", { timeout: 60000 }, async (t) => {
+  const page = await openApp(t, { beforeLoad: CAPACITOR + UNDER_BARS });
   const { tap, primary, text, evaluate } = page;
   const last = () => evaluate("appels.at(-1)");
   const open = (id) => evaluate(`document.getElementById('${id}').open`);

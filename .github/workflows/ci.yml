@@ -24,6 +24,11 @@ jobs:
   android:
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # WebView 133 en API 36, plus récente en API 37 : Capacitor y traite les barres système de deux façons.
+        api-level: ["36", "37.0"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -43,7 +48,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api-level: 36
+          api-level: ${{ matrix.api-level }}
           arch: x86_64
           target: google_apis
           profile: pixel_7
@@ -53,5 +58,5 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: captures-android
+          name: captures-android-${{ matrix.api-level }}
           path: captures

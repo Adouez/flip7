@@ -303,7 +303,7 @@ function openSheet({ player, entries, title, after }) {
   function refresh(message = "") {
     const b = breakdown(entry(), revenge);
     sheet.dataset.mood = draft.bust ? "bust" : b.bonus ? "flip" : "play";
-    systemBars(sheet.dataset.mood === "flip" ? "LIGHT" : "DARK");
+    systemBars(sheet.dataset.mood !== "flip");
     for (const { el, on } of [...numbers, ...modifiers]) el.setAttribute("aria-pressed", on());
     bust.setAttribute("aria-pressed", draft.bust);
     total.textContent = b.total;
@@ -368,7 +368,7 @@ function openHistory() {
   if (!history.open) history.showModal();
 }
 
-sheet.addEventListener("close", () => systemBars("LIGHT"));
+sheet.addEventListener("close", () => systemBars(false));
 
 onBack(() => {
   const top = [sheet, history].find((dialog) => dialog.open);
@@ -376,7 +376,7 @@ onBack(() => {
   else leave();
 });
 
-systemBars("LIGHT");
+systemBars(false);
 render();
 
 if (!isNative && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");

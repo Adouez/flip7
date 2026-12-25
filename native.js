@@ -18,8 +18,11 @@ export const keepAwake = (on) => plugins?.KeepAwake[on ? "keepAwake" : "allowSle
 
 export const tick = () => plugins?.Haptics.impact({ style: "LIGHT" });
 
-// DARK : fond sombre, donc heure et batterie en clair.
-export const systemBars = (background) => plugins?.SystemBars.setStyle({ style: background });
+// Sous une WebView d'avant la 140, Capacitor garde l'application hors des barres système, qui montrent le fond clair de
+// la fenêtre : la marge vaut alors 0, et l'heure doit rester foncée même quand l'écran est sombre.
+const underBars = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--inset-top")) > 0;
+
+export const systemBars = (dark) => plugins?.SystemBars.setStyle({ style: dark && underBars() ? "DARK" : "LIGHT" });
 
 export const onBack = (listener) => plugins?.App.addListener("backButton", listener);
 

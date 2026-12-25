@@ -30,6 +30,7 @@
   --bust-cell: #a81f18;
   --flip-cell: #0c6b4c;
   --display: "Dela Gothic One", "Arial Black", sans-serif;
+  --inset-top: env(safe-area-inset-top, 0px);
   --gutter: max(1.125rem, env(safe-area-inset-left), env(safe-area-inset-right));
 
   /* Le fond dit où on en est : la table, la saisie, le joueur a sauté ou fait Flip 7. */
