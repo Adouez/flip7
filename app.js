@@ -1,15 +1,15 @@
 import {
   breakdown, copies, deck, holders, isFlip7, LUCKY, MAX_PLAYERS, outcome, ranks, score, TARGET, totals, value,
 } from "./score.js";
+import { canShare, isNative, keepAwake, leave, load, onBack, share, store, systemBars, tick } from "./native.js";
 
-const KEY = "flip7";
 const MIN_PLAYERS = 2;
 
 // names, revenge : réglages de l'écran d'accueil, gardés d'une partie à l'autre.
 // game : { players, revenge, firstDealer, rounds: Entry[][], current: (Entry|null)[] }
 // Les parties enregistrées avant le mode Revenge n'ont pas `revenge` : elles sont classiques.
-const state = { names: [], revenge: false, game: null, ...JSON.parse(localStorage.getItem(KEY)) };
-const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+const state = { names: [], revenge: false, game: null, ...JSON.parse(await load()) };
+const save = () => store(JSON.stringify(state));
 
 const app = document.getElementById("app");
 const sheet = document.getElementById("sheet");
@@ -32,6 +32,7 @@ const list = (names) => new Intl.ListFormat("fr").format(names);
 const cardLabel = (card) => String(value(card)).replace("x", "×").replace("/", "÷").replace("-", "−");
 
 function render() {
+  keepAwake(state.game !== null);
   if (!state.game) return renderSetup();
   const { current } = state.game;
   const result = outcome(totals(state.game));
@@ -89,8 +90,8 @@ function renderSetup(message = "") {
   const full = names.length >= MAX_PLAYERS;
   app.className = "setup";
   app.replaceChildren(
-    h("h1", { class: "title" }, "Flip ", h("span", {}, "7")),
-    h("p", { class: "lede" }, "Ajoutez les joueurs dans l’ordre de la table. Le premier distribue."),
+    h("h1", { class: "title" }, "Belle ", h("img", { src: "marque.svg", alt: "" }), h("br"), "manche"),
+    h("p", { class: "lede" }, "Les points du Flip 7, sans calcul. Ajoutez les joueurs dans l’ordre de la table : le premier distribue."),
     h("ol", { class: "names" }, ...names.map((name, i) =>
       h("li", {},
         h("span", { class: "names-name" }, name),
@@ -108,6 +109,7 @@ function renderSetup(message = "") {
       id: "revenge", class: "switch", type: "button", role: "switch",
       "aria-checked": String(state.revenge), onclick: toggleRevenge,
     }, h("span", {}, "Mode Revenge", h("small", {}, "Avec les cartes de Flip 7: With a Vengeance"))),
+    h("p", { class: "about" }, h("a", { href: "confidentialite.html" }, "À propos et confidentialité")),
     h("div", { class: "bar" },
       h("button", {
         class: "primary", type: "button", disabled: names.length < MIN_PLAYERS,
@@ -203,6 +205,14 @@ function closeRound() {
 
 /* Fin de partie */
 
+function summary(order, scores, rank) {
+  const { players, rounds } = state.game;
+  return [
+    `Belle manche ! ${players[order[0]]} gagne en ${rounds.length} manche${rounds.length > 1 ? "s" : ""}.`,
+    ...order.map((i) => `${rank[i]}. ${players[i]} : ${points(scores[i])}`),
+  ].join("\n");
+}
+
 function renderEnd({ leaders: [winner], best }) {
   const { players, rounds, firstDealer, revenge } = state.game;
   const scores = totals(state.game);
@@ -217,6 +227,7 @@ function renderEnd({ leaders: [winner], best }) {
       total: scores[i], rank: rank[i], tag: "", status: h("span", { class: "row-status" }, rank[i] === 1 ? "1er" : `${rank[i]}e`),
     }))),
     h("nav", { class: "end-nav" },
+      ...(canShare ? [h("button", { class: "link", type: "button", onclick: () => share(summary(order, scores, rank)) }, "Partager le résultat")] : []),
       h("button", { class: "link", type: "button", onclick: openHistory }, "Voir ou corriger les manches"),
       h("button", {
         class: "link", type: "button",
@@ -247,6 +258,7 @@ function openSheet({ player, entries, title, after }) {
   const detail = h("p", { class: "sheet-detail", "aria-live": "polite" });
   const submit = h("button", { class: "primary", type: "button", onclick: () => {
     entries[player] = entry();
+    tick();
     commit();
     after(player);
   } });
@@ -291,6 +303,7 @@ function openSheet({ player, entries, title, after }) {
   function refresh(message = "") {
     const b = breakdown(entry(), revenge);
     sheet.dataset.mood = draft.bust ? "bust" : b.bonus ? "flip" : "play";
+    systemBars(sheet.dataset.mood === "flip" ? "LIGHT" : "DARK");
     for (const { el, on } of [...numbers, ...modifiers]) el.setAttribute("aria-pressed", on());
     bust.setAttribute("aria-pressed", draft.bust);
     total.textContent = b.total;
@@ -355,6 +368,15 @@ function openHistory() {
   if (!history.open) history.showModal();
 }
 
+sheet.addEventListener("close", () => systemBars("LIGHT"));
+
+onBack(() => {
+  const top = [sheet, history].find((dialog) => dialog.open);
+  if (top) top.close();
+  else leave();
+});
+
+systemBars("LIGHT");
 render();
 
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+if (!isNative && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");

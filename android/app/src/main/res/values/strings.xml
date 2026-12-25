@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Belle manche</string>
+    <string name="title_activity_main">Belle manche</string>
+    <string name="package_name">io.github.adouez.bellemanche</string>
+    <string name="custom_url_scheme">io.github.adouez.bellemanche</string>
+</resources>

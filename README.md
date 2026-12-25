@@ -1,6 +1,6 @@
-# Compteur Flip 7
+# Belle manche
 
-Application web pour compter les points au Flip 7. On touche les cartes posées devant chaque joueur, l'application calcule le score, tourne le donneur et annonce le vainqueur. Elle s'installe sur l'écran d'accueil et marche hors ligne ; la partie reste dans le navigateur (`localStorage`).
+Application non officielle pour compter les points au jeu de cartes Flip 7, sur le web et sur Android. On touche les cartes posées devant chaque joueur, l'application calcule le score, tourne le donneur et annonce le vainqueur. Elle s'installe sur l'écran d'accueil et marche hors ligne ; la partie reste dans le navigateur (`localStorage`).
 
 ## Règles appliquées (livret officiel, édition 3.1)
 
@@ -29,7 +29,16 @@ Puis http://localhost:8000. Aucune dépendance ni étape de build. L'installatio
 ## Tester
 
 ```sh
-node --test
+npm test      # règles du jeu
+npm run e2e   # parcours dans Chrome (CAPTURES=<dossier> pour les captures)
 ```
 
-`score.js` porte les règles, `app.js` l'interface, `sw.js` le mode hors ligne. Polices sous licence OFL (`fonts/`).
+Ni l'un ni l'autre n'a besoin de `npm ci`. `score.js` porte les règles, `app.js` l'interface, `native.js` ce qui change dans l'application Android, `sw.js` le mode hors ligne du web. Polices sous licence OFL (`fonts/`).
+
+## Android
+
+L'application est le même code dans une enveloppe [Capacitor](https://capacitorjs.com). `npm run sync` copie les fichiers dans `www/`, puis dans `android/`. Un fichier ajouté à l'application s'ajoute à la liste de `scripts/www.js`, et à celle de `sw.js` pour le web.
+
+- La CI compile l'application et joue `e2e/parcours-android.js` dans un émulateur à chaque PR.
+- Un tag `vX.Y.Z` produit le bundle signé du Play Store, à récupérer dans les artefacts du workflow. Il lui faut les secrets posés une fois par `scripts/cle-android.sh`.
+- L'identifiant `io.github.adouez.bellemanche` est définitif une fois l'application publiée.
