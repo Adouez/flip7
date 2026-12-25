@@ -17,7 +17,6 @@
   --bg-face: rgb(12 58 44 / 0.1);
   --fill: #86dcb2;
   --lead: #ff9c84;
-  --pop: #e03c26;
   --entry: #0f4a38;
   --entry-text: #fff;
   --entry-face: rgb(0 0 0 / 0.26);
@@ -31,6 +30,7 @@
   --bust-cell: #a81f18;
   --flip-cell: #0c6b4c;
   --display: "Dela Gothic One", "Arial Black", sans-serif;
+  --inset-top: env(safe-area-inset-top, 0px);
   --gutter: max(1.125rem, env(safe-area-inset-left), env(safe-area-inset-right));
 
   /* Le fond dit où on en est : la table, la saisie, le joueur a sauté ou fait Flip 7. */
@@ -190,17 +190,15 @@ h2 {
 }
 
 .setup .title {
-  display: flex;
-  align-items: flex-end;
-  gap: 0.15em;
   margin-top: 1rem;
+  font-size: clamp(3rem, 17vw, 6.25rem);
 }
 
-.setup .title span {
-  color: var(--pop);
-  font-size: 1.75em;
-  line-height: 0.8;
-  transform: rotate(8deg);
+.setup .title img {
+  height: 0.95em;
+  margin: -0.1em 0 -0.05em 0.15em;
+  vertical-align: baseline;
+  transform: rotate(6deg);
 }
 
 .lede {
@@ -283,6 +281,36 @@ h2 {
 .switch[aria-checked="true"]::after {
   background-color: var(--lead);
   background-position-x: 0.75rem;
+}
+
+.about {
+  margin: 0.5rem 0 1rem;
+}
+
+a {
+  color: inherit;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25em;
+}
+
+.about a {
+  display: inline-block;
+  padding: 0.625rem 0;
+}
+
+.text h1 {
+  margin-top: 1rem;
+  font-size: 2.25rem;
+}
+
+.text h2 {
+  margin-top: 2rem;
+  font-size: 1.25rem;
+}
+
+.text p {
+  max-width: 34rem;
+  margin-top: 0.75rem;
 }
 
 /* Table des scores : chaque ligne se remplit jusqu'à 200 */

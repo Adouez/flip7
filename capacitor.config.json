@@ -1,0 +1,9 @@
+{
+  "appId": "io.github.adouez.bellemanche",
+  "appName": "Belle manche",
+  "webDir": "www",
+  "backgroundColor": "#c4f0da",
+  "plugins": {
+    "SystemBars": { "style": "LIGHT" }
+  }
+}

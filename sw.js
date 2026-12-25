@@ -1,6 +1,6 @@
 const CACHE = "flip7";
 const FILES = [
-  "./", "style.css", "app.js", "score.js", "manifest.webmanifest", "icon.svg", "icon-180.png", "icon-512.png",
+  "./", "confidentialite.html", "style.css", "app.js", "native.js", "score.js", "marque.svg", "manifest.webmanifest", "icon.svg", "icon-180.png", "icon-512.png",
   "fonts/dela-gothic-one.woff2", "fonts/familjen-grotesk.woff2",
 ];
 
