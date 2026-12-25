@@ -10,9 +10,34 @@ const adb = (...args) => execFileSync("adb", args, { maxBuffer: 64 * 1024 * 1024
 const shell = (...args) => adb("shell", ...args).toString().trim();
 const pid = () => { try { return shell("pidof", APP); } catch { return ""; } };
 
-function capture(name) {
+// Contraste entre l'heure, en haut à gauche, et son fond. La WebView décode la capture.
+const clockContrast = (page, png) => page.evaluate(`(async () => {
+  const bytes = Uint8Array.from(atob("${png.toString("base64")}"), (c) => c.charCodeAt(0));
+  const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+  const [x, y, w, h] = [0.02, 0.012, 0.13, 0.03].map((part, i) => Math.round(part * (i % 2 ? image.height : image.width)));
+  const context = new OffscreenCanvas(w, h).getContext("2d");
+  context.drawImage(image, -x, -y);
+  const { data } = context.getImageData(0, 0, w, h);
+  const linear = (v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  const lights = [];
+  for (let i = 0; i < data.length; i += 4) lights.push(0.2126 * linear(data[i]) + 0.7152 * linear(data[i + 1]) + 0.0722 * linear(data[i + 2]));
+  lights.sort((a, b) => a - b);
+  const ratio = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  const ground = lights[lights.length >> 1];
+  return Math.max(ratio(ground, lights[0]), ratio(ground, lights.at(-1)));
+})()`);
+
+async function capture(page, name) {
   mkdirSync("captures", { recursive: true });
-  writeFileSync(`captures/${name}.png`, adb("exec-out", "screencap", "-p"));
+  let contrast;
+  const readable = async () => {
+    const png = adb("exec-out", "screencap", "-p");
+    writeFileSync(`captures/${name}.png`, png);
+    contrast = await clockContrast(page, png);
+    return contrast >= 3;
+  };
+  await until(readable, "heure lisible").catch((error) => { throw new Error(`${name} : ${error.message}, contraste ${contrast}`); });
+  console.log(`${name} : contraste de l'heure ${contrast.toFixed(1)}`);
 }
 
 async function launch() {
@@ -32,6 +57,8 @@ async function launch() {
 
 adb("install", "-r", APK);
 shell("pm", "clear", APP);
+// La pastille de charge cache l'heure.
+shell("dumpsys", "battery", "unplug");
 let page = await launch();
 console.log("WebView :", await page.evaluate("navigator.userAgent.match(/Chrome\\/[\\d.]+/)[0]"));
 assert.equal(await page.evaluate("Capacitor.isNativePlatform()"), true);
@@ -39,7 +66,7 @@ await page.addPlayer("Léa");
 await page.addPlayer("Zoé");
 await page.evaluate("document.activeElement.blur()");
 await sleep(1500);
-capture("1-accueil");
+await capture(page, "1-accueil");
 await page.primary();
 await page.primary();
 await page.tap(3, 11, 5, 7, 10, "×2", "+10");
@@ -49,7 +76,7 @@ const { style } = await page.evaluate("Capacitor.Plugins.SystemBars.getStyle({})
 console.log("Marge de la barre d'état :", inset, "; style :", style);
 assert.equal(style, inset > 0 ? "DARK" : "LIGHT");
 await sleep(500);
-capture("2-saisie");
+await capture(page, "2-saisie");
 assert.match(shell("dumpsys", "window"), /KEEP_SCREEN_ON/);
 await page.primary();
 
@@ -63,7 +90,7 @@ await page.primary();
 await page.primary();
 assert.deepEqual(await page.texts(".row-total"), ["36", "82"]);
 await sleep(500);
-capture("3-table");
+await capture(page, "3-table");
 assert.equal(await page.evaluate("localStorage.length"), 0);
 assert.deepEqual(page.errors, []);
 page.close();
