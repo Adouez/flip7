@@ -36,7 +36,8 @@ async function capture(page, name) {
     contrast = await clockContrast(page, png);
     return contrast >= 3;
   };
-  await until(readable, "heure lisible").catch((error) => { throw new Error(`${name} : ${error.message}, contraste ${contrast}`); });
+  // Au démarrage de l'émulateur, une pastille de charge cache l'heure un moment (API 37).
+  await until(readable, "heure lisible", 60000).catch((error) => { throw new Error(`${name} : ${error.message}, contraste ${contrast}`); });
   console.log(`${name} : contraste de l'heure ${contrast.toFixed(1)}`);
 }
 
@@ -57,8 +58,6 @@ async function launch() {
 
 adb("install", "-r", APK);
 shell("pm", "clear", APP);
-// La pastille de charge cache l'heure.
-shell("dumpsys", "battery", "unplug");
 let page = await launch();
 console.log("WebView :", await page.evaluate("navigator.userAgent.match(/Chrome\\/[\\d.]+/)[0]"));
 assert.equal(await page.evaluate("Capacitor.isNativePlatform()"), true);
