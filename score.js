@@ -1,5 +1,16 @@
-export const NUMBERS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-export const MODIFIERS = ["+2", "+4", "+6", "+8", "+10", "x2"];
+// Le 13 chanceux est une carte à part : lui seul permet d'avoir deux 13 devant soi.
+export const LUCKY = "L13";
+
+const CLASSIC = {
+  numbers: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+  modifiers: ["+2", "+4", "+6", "+8", "+10", "x2"],
+};
+const REVENGE = {
+  numbers: [...CLASSIC.numbers, 13, LUCKY],
+  modifiers: ["-2", "-4", "-6", "-8", "-10", "/2"],
+};
+export const deck = (revenge) => (revenge ? REVENGE : CLASSIC);
+
 export const TARGET = 200;
 export const FLIP7_BONUS = 15;
 
@@ -8,20 +19,25 @@ export const MAX_PLAYERS = 18;
 
 export const isFlip7 = (entry) => !entry.bust && entry.numbers.length === 7;
 
-// Livret 3.1, p. 8 et 10 : ×2 ne double que les cartes Numéro, puis viennent les +N, puis le bonus.
-export function breakdown(entry) {
-  if (entry.bust) return { sum: 0, doubled: false, extra: 0, bonus: 0, total: 0 };
-  const sum = entry.numbers.reduce((a, b) => a + b, 0);
-  const doubled = entry.modifiers.includes("x2");
-  const extra = entry.modifiers.filter((m) => m !== "x2").reduce((a, m) => a + Number(m), 0);
+export const value = (card) => (card === LUCKY ? 13 : card);
+
+// Livret Flip 7 (éd. 3.1), p. 8 et 10 ; livret With a Vengeance (éd. 1), p. 6, 8 et 12.
+// ×2 et ÷2 ne touchent que les cartes Numéro. Le plancher à 0 passe avant le bonus de 15.
+export function breakdown(entry, revenge) {
+  if (entry.bust) return { sum: 0, factor: null, extra: 0, bonus: 0, zeroed: false, total: 0 };
+  const sum = entry.numbers.reduce((a, card) => a + value(card), 0);
+  const factor = entry.modifiers.find((m) => m === "x2" || m === "/2") ?? null;
+  const extra = entry.modifiers.filter((m) => m !== factor).reduce((a, m) => a + Number(m), 0);
   const bonus = isFlip7(entry) ? FLIP7_BONUS : 0;
-  return { sum, doubled, extra, bonus, total: sum * (doubled ? 2 : 1) + extra + bonus };
+  const zeroed = Boolean(revenge) && entry.numbers.includes(0) && !bonus;
+  const scaled = factor === "x2" ? sum * 2 : factor === "/2" ? Math.floor(sum / 2) : sum;
+  return { sum, factor, extra, bonus, zeroed, total: zeroed ? 0 : Math.max(0, scaled + extra) + bonus };
 }
 
-export const score = (entry) => breakdown(entry).total;
+export const score = (entry, revenge) => breakdown(entry, revenge).total;
 
-export const totals = (rounds, playerCount) =>
-  Array.from({ length: playerCount }, (_, p) => rounds.reduce((a, round) => a + score(round[p]), 0));
+export const totals = ({ rounds, players, revenge }) =>
+  players.map((_, p) => rounds.reduce((a, round) => a + score(round[p], revenge), 0));
 
 // `leaders` : indices des joueurs en tête. À égalité à 200 ou plus, tout le monde rejoue une manche.
 export function outcome(scores) {
@@ -41,4 +57,7 @@ export function holders(round, player, card) {
   });
 }
 
-export const copies = (card) => (typeof card === "string" || card === 0 ? 1 : card);
+export function copies(card) {
+  if (typeof card === "string" || card === 0) return 1;
+  return card === 13 ? 12 : card;
+}

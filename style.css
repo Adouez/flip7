@@ -129,6 +129,12 @@ h2 {
   gap: 1rem;
 }
 
+.top h1 small {
+  display: block;
+  margin-top: 0.25rem;
+  font: 700 1rem/1.2 "Familjen Grotesk", system-ui, sans-serif;
+}
+
 .link {
   min-height: 2.75rem;
   text-decoration: underline;
@@ -240,6 +246,43 @@ h2 {
 .add button {
   padding: 0 0.25rem 0 1rem;
   font-weight: 700;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  min-height: 4rem;
+  margin-top: 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.switch small {
+  display: block;
+  margin-top: 0.125rem;
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.switch::after {
+  content: "";
+  flex-shrink: 0;
+  width: 3.5rem;
+  height: 2rem;
+  border: 2px solid var(--ink);
+  border-radius: 1rem;
+  background: radial-gradient(circle, var(--ink) 0.625rem, transparent 0.6875rem) -0.75rem 50% / 3.25rem 100% no-repeat;
+  transition: background-position 0.15s;
+}
+
+.switch[aria-checked="true"]::after {
+  background-color: var(--lead);
+  background-position-x: 0.75rem;
 }
 
 /* Table des scores : chaque ligne se remplit jusqu'à 200 */
@@ -406,6 +449,35 @@ dialog::backdrop {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 0.5rem;
+}
+
+/* Quinze cartes en mode Revenge : six colonnes, « Sauté » finit la troisième rangée. */
+.pad.wide {
+  grid-template-columns: repeat(6, 1fr);
+}
+
+.wide .card {
+  font-size: 1.375rem;
+}
+
+.wide .bust-key {
+  grid-column: span 3;
+  font-size: 1.125rem;
+}
+
+.card[data-lucky] {
+  position: relative;
+}
+
+.card[data-lucky]::after {
+  content: "";
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  width: 0.75rem;
+  height: 0.75rem;
+  background: currentColor;
+  clip-path: polygon(50% 0, 63% 35%, 100% 38%, 71% 61%, 81% 98%, 50% 77%, 19% 98%, 29% 61%, 0 38%, 37% 35%);
 }
 
 .pad.mods {

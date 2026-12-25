@@ -1,13 +1,14 @@
 import {
-  breakdown, copies, holders, isFlip7, MAX_PLAYERS, MODIFIERS, NUMBERS, outcome, ranks, score, TARGET, totals,
+  breakdown, copies, deck, holders, isFlip7, LUCKY, MAX_PLAYERS, outcome, ranks, score, TARGET, totals, value,
 } from "./score.js";
 
 const KEY = "flip7";
 const MIN_PLAYERS = 2;
 
-// names : joueurs de l'écran d'accueil, gardés d'une partie à l'autre.
-// game : { players, firstDealer, rounds: Entry[][], current: (Entry|null)[] }
-const state = JSON.parse(localStorage.getItem(KEY)) ?? { names: [], game: null };
+// names, revenge : réglages de l'écran d'accueil, gardés d'une partie à l'autre.
+// game : { players, revenge, firstDealer, rounds: Entry[][], current: (Entry|null)[] }
+// Les parties enregistrées avant le mode Revenge n'ont pas `revenge` : elles sont classiques.
+const state = { names: [], revenge: false, game: null, ...JSON.parse(localStorage.getItem(KEY)) };
 const save = () => localStorage.setItem(KEY, JSON.stringify(state));
 
 const app = document.getElementById("app");
@@ -28,12 +29,12 @@ function h(tag, props = {}, ...children) {
 
 const points = (n) => `${n} point${n > 1 ? "s" : ""}`;
 const list = (names) => new Intl.ListFormat("fr").format(names);
-const modifierLabel = (m) => m.replace("x", "×");
+const cardLabel = (card) => String(value(card)).replace("x", "×").replace("/", "÷").replace("-", "−");
 
 function render() {
   if (!state.game) return renderSetup();
-  const { rounds, players, current } = state.game;
-  const result = outcome(totals(rounds, players.length));
+  const { current } = state.game;
+  const result = outcome(totals(state.game));
   if (result.over && current.every((e) => e === null)) renderEnd(result);
   else renderBoard(result);
 }
@@ -78,6 +79,13 @@ function renderSetup(message = "") {
     renderSetup();
   };
 
+  const toggleRevenge = () => {
+    state.revenge = !state.revenge;
+    save();
+    renderSetup();
+    document.getElementById("revenge").focus();
+  };
+
   const full = names.length >= MAX_PLAYERS;
   app.className = "setup";
   app.replaceChildren(
@@ -96,16 +104,20 @@ function renderSetup(message = "") {
         input,
         h("button", { type: "submit" }, "Ajouter")),
     h("p", { id: "name-error", class: "note", role: "alert" }, message),
+    h("button", {
+      id: "revenge", class: "switch", type: "button", role: "switch",
+      "aria-checked": String(state.revenge), onclick: toggleRevenge,
+    }, h("span", {}, "Mode Revenge", h("small", {}, "Avec les cartes de Flip 7: With a Vengeance"))),
     h("div", { class: "bar" },
       h("button", {
         class: "primary", type: "button", disabled: names.length < MIN_PLAYERS,
-        onclick: () => startGame([...names], 0),
+        onclick: () => startGame([...names], 0, state.revenge),
       }, names.length < MIN_PLAYERS ? "Il faut deux joueurs" : `Jouer à ${names.length}`)),
   );
 }
 
-function startGame(players, firstDealer) {
-  state.game = { players, firstDealer, rounds: [], current: players.map(() => null) };
+function startGame(players, firstDealer, revenge) {
+  state.game = { players, revenge, firstDealer, rounds: [], current: players.map(() => null) };
   commit();
   scrollTo(0, 0);
 }
@@ -141,12 +153,12 @@ function playerRow(i, { total, rank, status, tag, onclick }) {
 function entryStatus(entry) {
   if (!entry) return h("span", { class: "row-status empty" }, "à saisir");
   if (entry.bust) return h("span", { class: "row-status bust" }, "sauté");
-  return h("span", { class: isFlip7(entry) ? "row-status flip" : "row-status" }, `+${score(entry)}`);
+  return h("span", { class: isFlip7(entry) ? "row-status flip" : "row-status" }, `+${score(entry, state.game.revenge)}`);
 }
 
 function renderBoard({ tied, leaders, best }) {
-  const { players, rounds, current } = state.game;
-  const scores = totals(rounds, players.length);
+  const { players, rounds, current, revenge } = state.game;
+  const scores = totals(state.game);
   const rank = ranks(scores);
   const next = nextPlayer((dealer() + 1) % players.length);
   const number = rounds.length + 1;
@@ -154,7 +166,7 @@ function renderBoard({ tied, leaders, best }) {
   app.className = "board";
   app.replaceChildren(
     h("header", { class: "top" },
-      h("h1", {}, `Manche ${number}`),
+      h("h1", {}, `Manche ${number}`, ...(revenge ? [h("small", {}, "Revenge")] : [])),
       h("nav", {},
         rounds.length ? h("button", { class: "link", type: "button", onclick: openHistory }, "Manches") : null,
         h("button", { class: "link", type: "button", onclick: quit }, "Quitter"))),
@@ -192,8 +204,8 @@ function closeRound() {
 /* Fin de partie */
 
 function renderEnd({ leaders: [winner], best }) {
-  const { players, rounds, firstDealer } = state.game;
-  const scores = totals(rounds, players.length);
+  const { players, rounds, firstDealer, revenge } = state.game;
+  const scores = totals(state.game);
   const rank = ranks(scores);
   const order = players.map((_, i) => i).sort((a, b) => rank[a] - rank[b]);
 
@@ -213,7 +225,7 @@ function renderEnd({ leaders: [winner], best }) {
     h("div", { class: "bar" },
       h("button", {
         class: "primary", type: "button",
-        onclick: () => startGame(players, (firstDealer + rounds.length) % players.length),
+        onclick: () => startGame(players, (firstDealer + rounds.length) % players.length, revenge),
       }, "Revanche")),
   );
 }
@@ -221,7 +233,7 @@ function renderEnd({ leaders: [winner], best }) {
 /* Saisie des cartes d'un joueur */
 
 function openSheet({ player, entries, title, after }) {
-  const { players } = state.game;
+  const { players, revenge } = state.game;
   const saved = entries[player];
   const draft = {
     numbers: [...(saved?.numbers ?? [])],
@@ -243,7 +255,7 @@ function openSheet({ player, entries, title, after }) {
     const owners = holders(entries, player, card);
     if (!pile.includes(card)) {
       if (owners.length >= copies(card)) {
-        return refresh(`${modifierLabel(String(card))} est déjà chez ${list(owners.map((i) => players[i]))}.`);
+        return refresh(`${card === LUCKY ? "Le 13 chanceux" : cardLabel(card)} est déjà chez ${list(owners.map((i) => players[i]))}.`);
       }
       if (pile === draft.numbers && pile.length === 7) return refresh("Sept cartes : la manche s’arrête là.");
       if (pile === draft.numbers && pile.length === 6 && flip7Rival >= 0) {
@@ -261,31 +273,36 @@ function openSheet({ player, entries, title, after }) {
     const out = holders(entries, player, card).length >= copies(card);
     const el = h("button", {
       type: "button", class: out ? "card out" : "card", ...props, onclick: () => toggle(pile, card),
-    }, modifierLabel(String(card)));
+    }, cardLabel(card));
     return { el, on: () => !draft.bust && pile.includes(card) };
   };
 
-  const numbers = NUMBERS.map((n) => key(draft.numbers, n, { "--hue": String((n * 83 + 10) % 360) }));
-  const modifiers = MODIFIERS.map((m) => key(draft.modifiers, m));
+  const cards = deck(revenge);
+  const numbers = cards.numbers.map((n) => key(draft.numbers, n, {
+    "--hue": String((value(n) * 83 + 10) % 360),
+    ...(n === LUCKY ? { "aria-label": "13 chanceux", "data-lucky": "" } : {}),
+  }));
+  const modifiers = cards.modifiers.map((m) => key(draft.modifiers, m));
   const bust = h("button", {
     type: "button", class: "card bust-key",
     onclick: () => { draft.bust = !draft.bust; refresh(); },
   }, "Sauté");
 
   function refresh(message = "") {
-    const b = breakdown(entry());
+    const b = breakdown(entry(), revenge);
     sheet.dataset.mood = draft.bust ? "bust" : b.bonus ? "flip" : "play";
     for (const { el, on } of [...numbers, ...modifiers]) el.setAttribute("aria-pressed", on());
     bust.setAttribute("aria-pressed", draft.bust);
     total.textContent = b.total;
     const steps = [
-      b.doubled ? `${b.sum} × 2` : `${b.sum}`,
-      b.extra ? `+ ${b.extra}` : "",
+      b.factor ? `${b.sum} ${b.factor === "x2" ? "×" : "÷"} 2` : `${b.sum}`,
+      b.extra ? `${b.extra > 0 ? "+" : "−"} ${Math.abs(b.extra)}` : "",
       b.bonus ? `+ ${b.bonus} Flip 7` : "",
     ].filter(Boolean);
     detail.textContent = message
       || (draft.bust ? "Carte en double, aucun point"
-        : steps.length > 1 || b.doubled ? steps.join(" ")
+        : b.zeroed ? "Le Zéro annule tout, sauf avec un Flip 7"
+        : steps.length > 1 || b.factor ? steps.join(" ")
           : draft.numbers.length ? `${draft.numbers.length} carte${draft.numbers.length > 1 ? "s" : ""} sur 7`
             : "Touchez ses cartes");
     submit.textContent = draft.bust ? "Valider, 0 point" : `Valider ${points(b.total)}`;
@@ -298,7 +315,7 @@ function openSheet({ player, entries, title, after }) {
         h("span", { class: "sheet-round" }, title),
         h("button", { class: "icon", type: "button", "aria-label": "Fermer sans valider", onclick: () => sheet.close() }, "×"))),
     h("div", { class: "sheet-score" }, total, detail),
-    h("div", { class: "pad", role: "group", "aria-label": "Cartes Numéro" }, ...numbers.map((k) => k.el), bust),
+    h("div", { class: revenge ? "pad wide" : "pad", role: "group", "aria-label": "Cartes Numéro" }, ...numbers.map((k) => k.el), bust),
     h("div", { class: "pad mods", role: "group", "aria-label": "Modificateurs" }, ...modifiers.map((k) => k.el)),
     h("div", { class: "bar" }, submit),
   );
@@ -310,7 +327,7 @@ function openSheet({ player, entries, title, after }) {
 /* Manches jouées */
 
 function openHistory() {
-  const { players, rounds } = state.game;
+  const { players, rounds, revenge } = state.game;
   const correct = (r, p) => openSheet({
     player: p, entries: rounds[r], title: `Correction, manche ${r + 1}`,
     after: () => { sheet.close(); openHistory(); },
@@ -329,11 +346,11 @@ function openHistory() {
           h("th", { scope: "row" }, String(r + 1)),
           ...round.map((e, p) => h("td", {}, h("button", {
             type: "button", class: e.bust ? "cell bust" : isFlip7(e) ? "cell flip" : "cell",
-            "aria-label": `${players[p]}, manche ${r + 1} : ${e.bust ? "sauté" : points(score(e))}. Corriger`,
+            "aria-label": `${players[p]}, manche ${r + 1} : ${e.bust ? "sauté" : points(score(e, revenge))}. Corriger`,
             onclick: () => correct(r, p),
-          }, e.bust ? "sauté" : String(score(e)))))))),
+          }, e.bust ? "sauté" : String(score(e, revenge)))))))),
         h("tfoot", {}, h("tr", {}, h("th", { scope: "row" }, "Total"),
-          ...totals(rounds, players.length).map((t) => h("td", {}, String(t))))))),
+          ...totals(state.game).map((t) => h("td", {}, String(t))))))),
   );
   if (!history.open) history.showModal();
 }
